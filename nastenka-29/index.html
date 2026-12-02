@@ -162,6 +162,15 @@ input[type=range]::-moz-range-thumb{width:28px; height:28px; border-radius:50%; 
 #scratch.gone{opacity:0; pointer-events:none}
 footer{font-size:13px; text-align:center; color:rgba(255,255,255,.45)}
 
+/* gate + music box */
+#gate{position:fixed; inset:0; z-index:40; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:16px; padding:24px; text-align:center; background:radial-gradient(120% 80% at 50% 0%, #35545c, #0c181e 60%, #04090d); transition:opacity .9s, transform .9s}
+#gate.open{opacity:0; transform:scale(1.1); pointer-events:none}
+#gate .moon{width:92px; height:92px; border-radius:50%; background:radial-gradient(circle at 35% 35%, #fff, #dfeaec 60%, #9fb8bd); box-shadow:0 0 60px rgba(238,245,246,.55); animation:bob 3s ease-in-out infinite alternate}
+#gate p{max-width:30ch}
+#gate .btn{min-width:220px}
+#music{position:fixed; right:14px; bottom:14px; z-index:25; width:52px; height:52px; border-radius:50%; border:1px solid var(--line); background:var(--glass); color:var(--cream); font-size:22px; -webkit-backdrop-filter:blur(10px); backdrop-filter:blur(10px)}
+#music[aria-pressed="true"]{background:var(--sky); color:#0b2140; box-shadow:0 0 24px rgba(143,220,255,.7); animation:pulse 1.2s ease-in-out infinite}
+
 /* underwater memory */
 #sea{position:fixed; inset:0; z-index:30; overflow:hidden; background:linear-gradient(#1d7fa3,#0b4a6b 45%,#052233); opacity:0; transition:opacity .5s; display:flex; align-items:center; justify-content:center; padding:16px}
 #sea.on{opacity:1}
@@ -196,6 +205,15 @@ footer{font-size:13px; text-align:center; color:rgba(255,255,255,.45)}
 </style>
 </head>
 <body>
+<div id="gate" role="dialog" aria-modal="true" aria-labelledby="gate-t">
+  <div class="moon" aria-hidden="true"></div>
+  <p class="kicker">3 декабря</p>
+  <h1 id="gate-t">Настенька, <em>это тебе</em></h1>
+  <p>Внутри поздравление от самых близких. Со звуком заиграет музыкальная шкатулка.</p>
+  <button type="button" class="btn" id="open-sound">Открыть со звуком</button>
+  <button type="button" class="btn ghost" id="open-quiet">Открыть тихо</button>
+</div>
+<button type="button" id="music" aria-pressed="false" aria-label="Музыкальная шкатулка">♪</button>
 <canvas id="sky" aria-hidden="true"></canvas>
 <canvas id="confetti" aria-hidden="true"></canvas>
 <main>
@@ -214,7 +232,7 @@ footer{font-size:13px; text-align:center; color:rgba(255,255,255,.45)}
       <label for="dusk"><span>Туман</span><b id="phase">Сумерки</b><span>Ночь</span></label>
       <input type="range" id="dusk" min="0" max="100" value="35" aria-label="Время суток на небе">
     </div>
-    <p class="hint">Лес живой: двигай ползунок и нажимай на пустое место, чтобы падали звёзды.</p>
+    <p class="hint">Лес живой: двигай ползунок и нажимай на пустое место. В сумерках падают звёзды, ночью взлетает салют.</p>
   </section>
 
   <section aria-labelledby="chat-t">
@@ -435,11 +453,15 @@ function drawSky(ms){
 function shoot(x,y){ if(calm) return; shoots.push({x:x??Math.random()*W, y:y??Math.random()*H*.4, vx:-(5+Math.random()*4), vy:3+Math.random()*2, life:50}); }
 function sparkle(x,y){ if(calm) return; const cols=["#eef5f6","#8fdcff","#ecdfbd","#c9f0ff"];
   for(let i=0;i<14;i++){ const a=Math.random()*6.28, v=1+Math.random()*2.5; sparks.push({x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v,r:1+Math.random()*2,c:cols[i%4],life:40}); } }
+function firework(x,y){ if(calm) return; x=x??W*(.15+Math.random()*.7); y=y??H*(.12+Math.random()*.35);
+  const pal=[["#8fdcff","#eef5f6"],["#ffc56e","#fff"],["#c2566a","#ffd9e0"],["#b6f0d0","#eef5f6"]][Math.floor(Math.random()*4)];
+  for(let i=0;i<54;i++){ const a=i/54*6.28+Math.random()*.2, v=2.2+Math.random()*3.2; sparks.push({x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v,r:1.2+Math.random()*1.8,c:pal[i%2],life:55+Math.random()*20}); } }
+function salute(n=5){ for(let i=0;i<n;i++) setTimeout(()=>firework(), i*380); }
 const dusk=$("#dusk");
 function setPhase(v){ target=v; dusk.value=Math.round(v*100); $("#phase").textContent = v<.2?"Туман":v<.6?"Сумерки":v<.85?"Вечер":"Ночь"; if(calm) drawSky(0); }
 dusk.addEventListener("input",()=>setPhase(dusk.value/100));
 addEventListener("resize",resize); resize(); if(!calm) requestAnimationFrame(drawSky);
-document.addEventListener("click",e=>{ if(e.target.closest("button,input,a,.reel,svg,canvas#scratch,#sea")) return; sparkle(e.clientX,e.clientY); shoot(e.clientX+60,e.clientY-40); });
+document.addEventListener("click",e=>{ if(e.target.closest("button,input,a,.reel,svg,canvas#scratch,#sea,#gate")) return; if(target>.6) firework(e.clientX,e.clientY); else { sparkle(e.clientX,e.clientY); shoot(e.clientX+60,e.clientY-40); } });
 
 /* ---------- time alive ---------- */
 const BORN = Date.UTC(1997,11,2,21,0,0); // 3 декабря 1997, 00:00 по Москве
@@ -470,7 +492,7 @@ async function say(lines){ for(const line of lines){ const d=bubble("ai",""); d.
 let busy=false;
 CHAT.forEach(item=>{ const b=document.createElement("button"); b.type="button"; b.className="chip"; b.textContent=item.q;
   b.onclick=async()=>{ if(busy) return; busy=true; b.disabled=true; bubble("me",item.q); await say(item.a);
-    if(item.fx==="night"){ setPhase(1); for(let i=0;i<9;i++) setTimeout(()=>shoot(),i*220); }
+    if(item.fx==="night"){ setPhase(1); for(let i=0;i<9;i++) setTimeout(()=>shoot(),i*220); setTimeout(()=>salute(4),1200); }
     busy=false; };
   chips.appendChild(b); });
 let ci=0; const more=document.createElement("button"); more.type="button"; more.className="chip more"; more.textContent="Скажи комплимент";
@@ -504,7 +526,7 @@ const starEls=PTS.map((p,i)=>{ const g=mk("g",{class:"star"+(i===0?" next":""), 
     if(i!==step){ svg.classList.remove("no"); void svg.getBoundingClientRect(); svg.classList.add("no"); return; }
     g.classList.remove("next"); g.classList.add("done"); if(i>0) link(PTS[i-1],p); step++;
     if(step<PTS.length) starEls[step].classList.add("next");
-    else { link(p,PTS[0]); $("#stars").classList.add("won"); $("#con-hint").textContent="Созвездие Настеньки. Открыто 3 декабря 1997 года."; burst(160); for(let k=0;k<5;k++) setTimeout(()=>shoot(),k*250); } };
+    else { link(p,PTS[0]); $("#stars").classList.add("won"); $("#con-hint").textContent="Созвездие Настеньки. Открыто 3 декабря 1997 года."; burst(160); for(let k=0;k<5;k++) setTimeout(()=>shoot(),k*250); salute(3); } };
   g.addEventListener("click",pick); g.addEventListener("keydown",e=>{ if(e.key==="Enter"||e.key===" "){ e.preventDefault(); pick(); } });
   ptsG.appendChild(g); return g; });
 
@@ -540,6 +562,26 @@ QUIZ.forEach((item,qi)=>{ const box=document.createElement("div"); box.className
     opts.appendChild(b); });
   box.append(h,opts,note); $("#quiz").appendChild(box); });
 
+/* ---------- music box ---------- */
+const NOTE={D4:293.66,E4:329.63,Fs4:369.99,G4:392,A4:440,B4:493.88,C5:523.25,D5:587.33};
+const TUNE=[["D4",.75],["D4",.25],["E4",1],["D4",1],["G4",1],["Fs4",2],["D4",.75],["D4",.25],["E4",1],["D4",1],["A4",1],["G4",2],["D4",.75],["D4",.25],["D5",1],["B4",1],["G4",1],["Fs4",1],["E4",2],["C5",.75],["C5",.25],["B4",1],["G4",1],["A4",1],["G4",2.5]];
+let actx=null, nodes=[], timers=[]; const mbtn=$("#music");
+function ping(f,t){ const o=actx.createOscillator(), o2=actx.createOscillator(), g=actx.createGain(), g2=actx.createGain();
+  o.type="sine"; o.frequency.value=f*2; o2.type="triangle"; o2.frequency.value=f*4; g2.gain.value=.12;
+  g.gain.setValueAtTime(0,t); g.gain.linearRampToValueAtTime(.2,t+.01); g.gain.exponentialRampToValueAtTime(.0001,t+1.5);
+  o.connect(g); o2.connect(g2); g2.connect(g); g.connect(actx.destination); o.start(t); o2.start(t); o.stop(t+1.6); o2.stop(t+1.6); nodes.push(o,o2); }
+function stopTune(){ timers.forEach(clearTimeout); timers=[]; nodes.forEach(n=>{ try{ n.stop(); }catch(_){} }); nodes=[]; mbtn.setAttribute("aria-pressed","false"); }
+function playTune(){ try{ actx=actx||new (window.AudioContext||window.webkitAudioContext)(); actx.resume(); }catch(_){ return; }
+  stopTune(); mbtn.setAttribute("aria-pressed","true"); const beat=.5; let t=actx.currentTime+.15, ms=150;
+  TUNE.forEach(([n,d])=>{ ping(NOTE[n],t); timers.push(setTimeout(()=>sparkle(W*(.1+Math.random()*.8),H*(.08+Math.random()*.4)),ms)); t+=d*beat; ms+=d*beat*1000; });
+  timers.push(setTimeout(()=>{ stopTune(); salute(4); },ms+300)); }
+mbtn.onclick=()=>{ mbtn.getAttribute("aria-pressed")==="true" ? stopTune() : playTune(); };
+
+/* ---------- gate ---------- */
+const gate=$("#gate");
+function openGate(sound){ gate.classList.add("open"); setTimeout(()=>gate.hidden=true, calm?0:950); burst(200); salute(5); if(sound) playTune(); }
+$("#open-sound").onclick=()=>openGate(true); $("#open-quiet").onclick=()=>openGate(false);
+
 /* ---------- underwater memory ---------- */
 const sea=$("#sea"), bub=$("#bubbles");
 for(let i=0;i<22;i++){ const b=document.createElement("span"); const z=6+Math.random()*16; b.style.cssText="left:"+Math.random()*100+"%;width:"+z+"px;height:"+z+"px;animation-duration:"+(4+Math.random()*5)+"s;animation-delay:-"+Math.random()*8+"s"; bub.appendChild(b); }
@@ -552,7 +594,7 @@ function paintScratch(){ const r=sc.getBoundingClientRect(); sc.width=r.width; s
   const g=sg.createLinearGradient(0,0,r.width,r.height); g.addColorStop(0,"#12252e"); g.addColorStop(.55,"#2f4a52"); g.addColorStop(1,"#5d7f86");
   sg.globalCompositeOperation="source-over"; sg.fillStyle=g; sg.fillRect(0,0,r.width,r.height);
   sg.fillStyle="rgba(255,244,230,.9)"; sg.font="600 17px Manrope, sans-serif"; sg.textAlign="center"; sg.fillText("сотри меня ✦", r.width/2, r.height/2+6); }
-function reveal(){ if(opened) return; opened=true; sc.classList.add("gone"); $("#scr-hint").textContent="Секретное послание"; $("#scr-open").hidden=true; burst(260); }
+function reveal(){ if(opened) return; opened=true; sc.classList.add("gone"); $("#scr-hint").textContent="Секретное послание"; $("#scr-open").hidden=true; burst(260); setPhase(1); salute(8); }
 function rub(e){ const r=sc.getBoundingClientRect(); sg.globalCompositeOperation="destination-out"; sg.beginPath(); sg.arc(e.clientX-r.left,e.clientY-r.top,24,0,7); sg.fill(); }
 sc.addEventListener("pointerdown",e=>{ down=true; try{ sc.setPointerCapture(e.pointerId); }catch(_){} rub(e); });
 sc.addEventListener("pointermove",e=>{ if(down) rub(e); });
