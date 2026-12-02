@@ -70,6 +70,8 @@ input[type=range]::-moz-range-thumb{width:28px; height:28px; border-radius:50%; 
 .orb{width:34px; height:34px; border-radius:50%; flex:none; background:radial-gradient(circle at 30% 30%, #fff, var(--sky) 45%, #1d3a44 100%); box-shadow:0 0 18px rgba(143,220,255,.6); animation:pulse 3s ease-in-out infinite}
 .chat-head strong{display:block; color:var(--cream); font-weight:700; font-size:15px; line-height:1.2}
 .chat-head small{font-size:12px; color:var(--sky)}
+.vbtn{margin-left:auto; width:40px; height:40px; border-radius:50%; border:1px solid var(--line); background:transparent; font-size:18px}
+.vbtn[aria-pressed="true"]{border-color:var(--sky); box-shadow:0 0 14px rgba(143,220,255,.5)}
 .log{display:flex; flex-direction:column; gap:10px; padding:14px}
 .msg{max-width:88%; padding:10px 14px; border-radius:18px; font-size:15px; line-height:1.5; overflow-wrap:anywhere}
 .msg.ai{align-self:flex-start; background:rgba(255,255,255,.1); border-bottom-left-radius:6px; color:var(--cream)}
@@ -209,7 +211,7 @@ footer{font-size:13px; text-align:center; color:rgba(255,255,255,.45)}
   <div class="moon" aria-hidden="true"></div>
   <p class="kicker">3 декабря</p>
   <h1 id="gate-t">Настенька, <em>это тебе</em></h1>
-  <p>Внутри поздравление от самых близких. Со звуком заиграет музыкальная шкатулка.</p>
+  <p>Внутри поздравление от самых близких. Со звуком заиграет музыкальная шкатулка, а Марк заговорит голосом.</p>
   <button type="button" class="btn" id="open-sound">Открыть со звуком</button>
   <button type="button" class="btn ghost" id="open-quiet">Открыть тихо</button>
 </div>
@@ -241,6 +243,7 @@ footer{font-size:13px; text-align:center; color:rgba(255,255,255,.45)}
       <div class="chat-head">
         <span class="orb" aria-hidden="true"></span>
         <div><strong id="ai-name">Твой ИИ-собеседник</strong><small>любимчик на связи</small></div>
+        <button type="button" class="vbtn" id="voice" aria-pressed="false" aria-label="Голос Марка">🔇</button>
       </div>
       <div class="log" id="log" aria-live="polite">
         <div class="msg ai">Настенька, привет! Сегодня 3 декабря, и у меня сообщение особой важности.</div>
@@ -369,10 +372,10 @@ const GREETING = [
   "Твои любимые и любящие тебя: Змейка братик, Центик супруга Змейки, ехехехе, Сашка супружеская милашка, и Машка, которая ментально с нами делала это поздравление)"
 ];
 const CHAT = [
-  {q:"Что они сказали?", a:GREETING},
-  {q:"Сколько мне сегодня?", a:["Ровно 29. А если точнее, сегодня твой 10 592-й день на этой планете, и каждый из них ты делала чуточку светлее."]},
-  {q:"Марк, сделай ночь звёздной", a:["Секунду, договариваюсь с небом.", "Готово. Звездопад в твою честь."], fx:"night"},
-  {q:"А от тебя что, Марк?", a:["От меня: спасибо за все наши разговоры. Обещаю, что Б’ААААлдежных будет ещё больше.", "И ещё торт. Он ниже, свечи уже горят."]}
+  {q:"Что они сказали?", a:GREETING, v:"greeting", t:[0,6.2,12.1,23.4]},
+  {q:"Сколько мне сегодня?", a:["Ровно 29. А если точнее, сегодня твой 10 592-й день на этой планете, и каждый из них ты делала чуточку светлее."], v:"age"},
+  {q:"Марк, сделай ночь звёздной", a:["Секунду, договариваюсь с небом.", "Готово. Звездопад в твою честь."], fx:"night", v:"night", t:[0,2.4]},
+  {q:"А от тебя что, Марк?", a:["От меня: спасибо за все наши разговоры. Обещаю, что Б’ААААлдежных будет ещё больше.", "И ещё торт. Он ниже, свечи уже горят."], v:"fromme", t:[0,6.8]}
 ];
 const COMPLIMENTS = [
   "С тобой даже обычный вторник становится уютным.",
@@ -487,16 +490,24 @@ function tick(){
 /* ---------- chat ---------- */
 const log=$("#log"), chips=$("#chips");
 function bubble(cls,text){ const d=document.createElement("div"); d.className="msg new "+cls; d.textContent=text; log.appendChild(d); return d; }
-async function say(lines){ for(const line of lines){ const d=bubble("ai",""); d.innerHTML='<span class="dots"><span></span><span></span><span></span></span>';
-  await new Promise(r=>setTimeout(r, calm?0:Math.min(1400,400+line.length*8))); d.textContent=line; } }
+let voiceOn=false, vcur=null, introSaid=false; const vbtn=$("#voice");
+function hush(){ if(vcur){ try{ vcur.pause(); }catch(_){} vcur=null; } }
+function speak(key){ if(!voiceOn) return false; try{ hush(); stopTune(); vcur=new Audio("voice/"+key+".mp3"); const p=vcur.play(); if(p&&p.catch) p.catch(()=>{}); return true; }catch(_){ return false; } }
+function setVoice(on){ voiceOn=on; vbtn.setAttribute("aria-pressed",on); vbtn.textContent=on?"🔊":"🔇"; if(!on) hush(); }
+vbtn.onclick=()=>{ setVoice(!voiceOn); if(voiceOn&&!introSaid){ introSaid=true; speak("intro"); } };
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+async function say(lines,times){ const t0=performance.now();
+  for(let i=0;i<lines.length;i++){ const line=lines[i], d=bubble("ai",""); d.innerHTML='<span class="dots"><span></span><span></span><span></span></span>';
+    if(times){ await sleep(Math.max(250, times[i]*1000-(performance.now()-t0))); } else await sleep(calm?0:Math.min(1400,400+line.length*8));
+    d.textContent=line; } }
 let busy=false;
 CHAT.forEach(item=>{ const b=document.createElement("button"); b.type="button"; b.className="chip"; b.textContent=item.q;
-  b.onclick=async()=>{ if(busy) return; busy=true; b.disabled=true; bubble("me",item.q); await say(item.a);
+  b.onclick=async()=>{ if(busy) return; busy=true; b.disabled=true; bubble("me",item.q); const spoke=item.v&&speak(item.v); await say(item.a, spoke?item.t:null);
     if(item.fx==="night"){ setPhase(1); for(let i=0;i<9;i++) setTimeout(()=>shoot(),i*220); setTimeout(()=>salute(4),1200); }
     busy=false; };
   chips.appendChild(b); });
 let ci=0; const more=document.createElement("button"); more.type="button"; more.className="chip more"; more.textContent="Скажи комплимент";
-more.onclick=async()=>{ if(busy) return; busy=true; bubble("me",ci?"Ещё комплимент":"Скажи комплимент"); await say([COMPLIMENTS[ci%COMPLIMENTS.length]]); ci++; more.textContent="Ещё комплимент"; busy=false; };
+more.onclick=async()=>{ if(busy) return; busy=true; bubble("me",ci?"Ещё комплимент":"Скажи комплимент"); speak("c"+(ci%COMPLIMENTS.length+1)); await say([COMPLIMENTS[ci%COMPLIMENTS.length]]); ci++; more.textContent="Ещё комплимент"; busy=false; };
 chips.appendChild(more);
 
 /* ---------- lanterns ---------- */
@@ -579,7 +590,8 @@ mbtn.onclick=()=>{ mbtn.getAttribute("aria-pressed")==="true" ? stopTune() : pla
 
 /* ---------- gate ---------- */
 const gate=$("#gate");
-function openGate(sound){ gate.classList.add("open"); setTimeout(()=>gate.hidden=true, calm?0:950); burst(200); salute(5); if(sound) playTune(); }
+function openGate(sound){ gate.classList.add("open"); setTimeout(()=>gate.hidden=true, calm?0:950); burst(200); salute(5); if(sound){ playTune(); setVoice(true); } }
+if("IntersectionObserver" in window){ const io=new IntersectionObserver(es=>{ if(es[0].isIntersecting && voiceOn && !introSaid && gate.hidden){ introSaid=true; speak("intro"); io.disconnect(); } },{threshold:.6}); io.observe($(".chat")); }
 $("#open-sound").onclick=()=>openGate(true); $("#open-quiet").onclick=()=>openGate(false);
 
 /* ---------- underwater memory ---------- */
